@@ -290,10 +290,16 @@ Right-click → mark_used_dialog
 ### CI workflow (`.github/workflows/ci.yml`)
 - Runs on push to non-release branches and PRs
 - Lint (ruff format, ruff check, mypy) on ubuntu
-- Test on **both ubuntu-latest and macos-latest**:
-  - Linux: full test suite with coverage
-  - macOS: smoke tests + DB integrity validation + app import validation (offscreen Qt)
-- Database integrity: creates temp library, runs migrations, verifies all expected tables exist
+- pytest tests on ubuntu-latest only (with coverage)
+
+### Release workflow (`.github/workflows/release.yml`)
+- Lint + pytest on ubuntu-latest
+- macOS job builds the .app with PyInstaller, then validates:
+  - .app bundle structure (Info.plist, executable, Alembic data)
+  - Launches the bundled executable in offscreen mode
+  - Creates .dmg package
+- Linux job builds .AppImage
+- GitHub Release created with both artifacts and auto-generated changelog
 
 ### Dependabot (`.github/dependabot.yml`)
 - Weekly checks for pip and GitHub Actions dependency updates
