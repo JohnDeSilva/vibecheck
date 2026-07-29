@@ -32,6 +32,9 @@ yamnet.onnx
 .env
 .env.local
 
+# opencode
+.opencode/
+
 # Coverage
 htmlcov/
 .coverage

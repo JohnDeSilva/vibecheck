@@ -491,7 +491,15 @@ vibecheck/
 │       ├── __main__.py              # Entry: python -m vibecheck
 │       ├── main.py                  # QApplication + library init + prefs
 │       ├── app.py                   # MainWindow: layout, menus, signals
-│       ├── session.py               # SessionFactory provider (DI)
+│       ├── alembic/                  # Embedded Alembic migration data
+│       │   ├── alembic.ini           #   config (path set at runtime)
+│       │   ├── env.py                #   migration environment
+│       │   └── versions/
+│       │       └── 0001_initial_schema.py
+│       ├── database/
+│       │   ├── __init__.py
+│       │   ├── engine.py             # SessionFactory with Alembic auto-migrate
+│       │   └── migrations.py         # Alembic runner (importlib.resources)
 │       ├── dialogs/
 │       │   ├── welcome_dialog.py    # First-launch library setup
 │       │   ├── mark_used_dialog.py  # Project/role/date/notes form
@@ -534,6 +542,7 @@ vibecheck/
 │           └── updater.py           # check, download, and install updates
 ├── tests/
 │   ├── conftest.py                  # tmp_library, test fixtures, qtbot, mock sessions
+│   ├── test_smoke.py                # OS smoke tests (app startup, DB integrity)
 │   ├── test_audio_file_model.py
 │   ├── test_usage_entry_model.py
 │   ├── test_repositories.py

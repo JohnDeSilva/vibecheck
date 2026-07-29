@@ -46,6 +46,13 @@ src/vibecheck/
 ├── widgets/            # UI panels (library_view, metadata_panel, analysis_panel,
 │                       #   sfx_metadata_panel, sfx_analysis_panel, usage_panel,
 │                       #   playback_bar, waveform_widget)
+├── alembic/            # Embedded Alembic migration data
+│   ├── alembic.ini
+│   ├── env.py
+│   └── versions/
+├── database/           # DB engine + Alembic runner (auto-migrate on open)
+│   ├── engine.py
+│   └── migrations.py
 ├── models/             # SQLAlchemy ORM models, repositories
 │   ├── base.py, audio_file.py, usage_entry.py,
 │   ├── metadata_tag.py, analysis_result.py,
@@ -162,6 +169,7 @@ from vibecheck.models.audio_file import AudioFile
 ## Tests
 
 ### Required per file
+- `test_smoke.py` — app imports, DB init + migration, schema integrity, Alembic accessibility
 - `test_audio_file_model.py` — AudioFile ORM CRUD, constraints, cascade, status transitions
 - `test_usage_entry_model.py` — UsageEntry CRUD, relationship cascade, queries by file/project
 - `test_repositories.py` — repository methods with mocked sessions
@@ -281,7 +289,11 @@ Right-click → mark_used_dialog
 
 ### CI workflow (`.github/workflows/ci.yml`)
 - Runs on push to non-release branches and PRs
-- Lint (ruff format, ruff check, mypy) + Test (pytest with coverage)
+- Lint (ruff format, ruff check, mypy) on ubuntu
+- Test on **both ubuntu-latest and macos-latest**:
+  - Linux: full test suite with coverage
+  - macOS: smoke tests + DB integrity validation + app import validation (offscreen Qt)
+- Database integrity: creates temp library, runs migrations, verifies all expected tables exist
 
 ### Dependabot (`.github/dependabot.yml`)
 - Weekly checks for pip and GitHub Actions dependency updates

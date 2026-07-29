@@ -38,7 +38,11 @@ jobs:
         run: uv run mypy src/
 
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
     needs: lint
     steps:
       - uses: actions/checkout@v4
@@ -51,11 +55,70 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install dependencies
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsndfile1 ffmpeg
+
+      - name: Install system dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install libsndfile ffmpeg
+
+      - name: Install project dependencies
         run: uv sync --group dev
 
-      - name: Run tests
-        run: uv run pytest --cov=src/vibecheck --cov-report=term-missing
+      - name: Run all tests (Linux)
+        if: runner.os == 'Linux'
+        run: uv run pytest --cov=src/vibecheck --cov-report=term-missing -v
+
+      - name: Run smoke tests (macOS)
+        if: runner.os == 'macOS'
+        run: uv run pytest tests/test_smoke.py -v --tb=long
+
+      - name: Validate database integrity (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          uv run python -c "
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from vibecheck.database.engine import create_session_factory
+          from sqlalchemy import inspect, text
+
+          with TemporaryDirectory() as tmp:
+              library_root = Path(tmp) / 'test_library'
+              library_root.mkdir()
+              factory = create_session_factory(library_root)
+              with factory() as session:
+                  inspector = inspect(session.bind)
+                  tables = inspector.get_table_names()
+                  required = {'audio_files', 'usage_entries', 'metadata_tags',
+                              'analysis_results', 'sfx_metadata', 'sfx_analysis',
+                              'alembic_version'}
+                  missing = required - set(tables)
+                  if missing:
+                      raise SystemExit(f'Missing tables: {missing}')
+                  result = session.execute(
+                      text('SELECT COUNT(*) FROM audio_files')
+                  )
+                  count = result.scalar()
+                  print(f'Database integrity OK - {len(tables)} tables, {count} files')
+          "
+
+      - name: Validate app imports (macOS, offscreen Qt)
+        if: runner.os == 'macOS'
+        run: |
+          uv run python -c "
+          import os
+          os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+          import vibecheck.database.engine
+          import vibecheck.database.migrations
+          import vibecheck.models.audio_file
+          import vibecheck.models.usage_entry
+          import vibecheck.utils.updater
+          print('All core modules imported successfully')
+          "
 
   bump_version:
     runs-on: ubuntu-latest
