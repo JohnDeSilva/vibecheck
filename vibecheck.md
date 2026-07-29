@@ -473,6 +473,14 @@ vibecheck/
 ├── pyproject.toml
 ├── .pre-commit-config.yaml
 ├── .yamllint.yaml
+├── .github/
+│   ├── dependabot.yml
+│   ├── workflows/
+│   │   ├── ci.yml                # lint + test on push/PR
+│   │   └── release.yml           # build + bump + release on beta/rc/main
+│   └── scripts/
+│       ├── build-macos.sh        # PyInstaller .app → .dmg
+│       └── build-linux.sh        # PyInstaller → .AppImage
 ├── alembic/
 │   ├── alembic.ini
 │   ├── env.py
@@ -522,7 +530,8 @@ vibecheck/
 │           ├── logger.py            # loguru configuration
 │           ├── paths.py             # resolve relative ↔ absolute paths
 │           ├── trash.py             # Send2Trash wrapper
-│           └── categories.py        # load/edit SFX taxonomy
+│           ├── categories.py        # load/edit SFX taxonomy
+│           └── updater.py           # check, download, and install updates
 ├── tests/
 │   ├── conftest.py                  # tmp_library, test fixtures, qtbot, mock sessions
 │   ├── test_audio_file_model.py
@@ -806,6 +815,81 @@ When reviewing every code change, evaluate:
 1. **How dangerous is this change?** Could it cause crashes, deadlocks, excessive CPU/memory/disk I/O?
 2. **How likely are the risks identified in (1)?** Is this a realistic scenario or a theoretical edge case?
 3. **What should be updated in AGENTS.md or skills files** to make future changes more efficient?
+
+---
+
+## CI/CD and release pipeline
+
+### Branching strategy
+
+| Branch | Release type | Version pattern |
+|---|---|---|
+| `beta` | Beta (pre-release) | `0.1.0b1`, `0.1.0b2` ... |
+| `rc` | Release candidate (pre-release) | `0.1.0rc1`, `0.1.0rc2` ... |
+| `main` | Stable | `0.1.0`, `0.1.1`, `0.2.0` ... |
+
+### Release flow
+
+1. Feature branches merge to `beta` → beta release with auto-generated version and changelog
+2. Beta merges to `rc` → RC release for final testing
+3. RC merges to `main` → stable release with .app and .AppImage artifacts
+
+### Commitizen
+
+- All commits must follow conventional commit format:
+  `feat(scope): message`, `fix(scope): message`, etc.
+- GitHub Actions runs `cz bump --prerelease {beta,rc,}` on push to each branch
+- Bumped version is committed and tagged automatically
+- Changelog is generated from commit messages since the last tag
+
+### Artifacts per release
+
+| Platform | Format | Builder |
+|---|---|---|
+| macOS | `.dmg` containing `.app` | PyInstaller + create-dmg (macos-latest runner) |
+| Linux | `.AppImage` | PyInstaller + appimagetool (ubuntu-latest runner) |
+
+- Only stable and RC releases produce artifacts (beta runs CI only)
+- Each release gets a GitHub Release with download links and auto-generated release notes
+
+### Dependabot
+
+- Weekly checks for pip dependency updates
+- Weekly checks for GitHub Actions updates
+- Labels: `dependencies`, `automated`
+
+## In-app update strategy
+
+### How it works
+
+1. **On launch**, the app calls `updater.check_for_update()`
+2. This fetches `https://api.github.com/repos/vibecheck/vibecheck/releases`
+3. Filters releases by the current channel (beta/rc/stable based on version string)
+4. If a newer version is found, a dialog shows:
+   - New version number
+   - Release notes (from GitHub)
+   - "Download & Install" button
+5. On confirmation, the .dmg (macOS) or .AppImage (Linux) is downloaded to `/tmp/`
+6. **macOS**: DMG is mounted, new `.app` replaces the one in `/Applications`
+7. **Linux**: AppImage replaces the one in `~/.local/bin/`
+8. App relaunches automatically
+
+### What is preserved
+
+- `~/.vibecheck/` — settings, prefs, cached YAMNet model, SFX taxonomy
+- Library databases in user-chosen library folders — never touched
+- User library root folder and all audio files
+
+### What is replaced
+
+- The `.app` bundle in `/Applications/` (macOS)
+- The `.AppImage` in `~/.local/bin/` (Linux)
+
+### Safety
+
+- Updates are opt-in (user clicks "Download & Install")
+- If download fails or installation errors, the old version continues to run
+- No auto-restart without user confirmation
 
 ---
 

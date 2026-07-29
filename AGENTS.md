@@ -264,11 +264,47 @@ Right-click → mark_used_dialog
       → Refresh table ✓ column + usage_panel
 ```
 
+## CI/CD and releases
+
+### Branching strategy
+- `beta` → beta pre-releases (e.g. `0.1.0b1`)
+- `rc` → release candidate pre-releases (e.g. `0.1.0rc1`)
+- `main` → stable releases (e.g. `0.1.0`)
+
+### Release workflow (`.github/workflows/release.yml`)
+1. Push to `beta`/`rc`/`main` triggers the release action
+2. **Lint + test** run first
+3. **Commitizen** bumps version (`cz bump --prerelease {beta,rc,}`) and commits + tags
+4. **macOS build**: PyInstaller → `.app` → `.dmg` (macos-latest runner)
+5. **Linux build**: PyInstaller → `.AppImage` (ubuntu-latest runner)
+6. **GitHub Release** created with artifacts, auto-generated changelog, and prerelease flag
+
+### CI workflow (`.github/workflows/ci.yml`)
+- Runs on push to non-release branches and PRs
+- Lint (ruff format, ruff check, mypy) + Test (pytest with coverage)
+
+### Dependabot (`.github/dependabot.yml`)
+- Weekly checks for pip and GitHub Actions dependency updates
+- Labels PRs with `dependencies` and `automated`
+
+## In-app update strategy
+
+### `src/vibecheck/utils/updater.py`
+
+- Fetches releases from `https://api.github.com/repos/vibecheck/vibecheck/releases`
+- Filters by current channel (beta/rc/stable derived from version string)
+- On macOS: downloads `.dmg`, mounts it, replaces `.app` in `/Applications`
+- On Linux: downloads `.AppImage`, replaces file in `~/.local/bin/`
+- Preserves `~/.vibecheck/` (settings, models) and user library folders + DBs
+- Opt-in: user clicks "Download & Install" confirmation dialog
+- App relaunches after successful update
+
 ## Dependencies
 
 Current (from pyproject.toml):
 - PySide6, mutagen, librosa, essentia, soundfile, pyqtgraph, Send2Trash, onnxruntime, numpy, SQLAlchemy, alembic, loguru
 
-Dev: pytest, pytest-qt, pytest-cov, pytest-mock, mypy, ruff, pre-commit, yamllint
+Dev: pytest, pytest-qt, pytest-cov, pytest-mock, mypy, ruff, pre-commit, yamllint, commitizen
+Build: pyinstaller
 
 Do not add dependencies without discussion. Prefer stdlib solutions when feasible.

@@ -1,0 +1,236 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - beta
+      - rc
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --group dev
+
+      - name: Check formatting
+        run: uv run ruff format src/ tests/ --check
+
+      - name: Lint with ruff
+        run: uv run ruff check src/ tests/
+
+      - name: Type check with mypy
+        run: uv run mypy src/
+
+  test:
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --group dev
+
+      - name: Run tests
+        run: uv run pytest --cov=src/vibecheck --cov-report=term-missing
+
+  bump_version:
+    runs-on: ubuntu-latest
+    needs: test
+    outputs:
+      version: ${{ steps.cz.outputs.version }}
+      previous_tag: ${{ steps.cz.outputs.previous_tag }}
+      changelog: ${{ steps.cz.outputs.changelog }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install commitizen
+        run: pip install commitizen
+
+      - name: Determine prerelease channel
+        id: channel
+        run: |
+          if [[ "${{ github.ref }}" == "refs/heads/beta" ]]; then
+            echo "prerelease=beta" >> $GITHUB_OUTPUT
+          elif [[ "${{ github.ref }}" == "refs/heads/rc" ]]; then
+            echo "prerelease=rc" >> $GITHUB_OUTPUT
+          else
+            echo "prerelease=" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Bump version and create changelog
+        id: cz
+        uses: commitizen-tools/commitizen-action@master
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          changelog_increment_filename: body.md
+          prerelease: ${{ steps.channel.outputs.prerelease }}
+          branch: ${{ github.ref_name }}
+
+      - name: Upload changelog artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: changelog
+          path: body.md
+
+  build_macos:
+    runs-on: macos-latest
+    needs: bump_version
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system dependencies
+        run: |
+          brew install create-dmg
+
+      - name: Install project dependencies
+        run: uv sync
+
+      - name: Build .app with PyInstaller
+        run: uv run .github/scripts/build-macos.sh
+
+      - name: Notarize and sign (if configured)
+        if: env.APPLE_ID != ''
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          codesign --deep --force --verify --verbose --sign "Developer ID Application" dist/*.app || true
+          ditto -c -k --keepParent dist/*.app dist/Vibecheck.zip
+          xcrun notarytool submit dist/Vibecheck.zip \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --wait || true
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vibecheck-macos-${{ needs.bump_version.outputs.version }}
+          path: dist/*.dmg
+
+  build_linux:
+    runs-on: ubuntu-latest
+    needs: bump_version
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2 desktop-file-utils
+
+      - name: Install project dependencies
+        run: uv sync
+
+      - name: Build .AppImage
+        run: uv run .github/scripts/build-linux.sh
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vibecheck-linux-${{ needs.bump_version.outputs.version }}
+          path: dist/*.AppImage
+
+  create_release:
+    runs-on: ubuntu-latest
+    needs: [bump_version, build_macos, build_linux]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Download changelog
+        uses: actions/download-artifact@v4
+        with:
+          name: changelog
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: vibecheck-macos-${{ needs.bump_version.outputs.version }}
+          path: artifacts/
+
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: vibecheck-linux-${{ needs.bump_version.outputs.version }}
+          path: artifacts/
+
+      - name: Determine if prerelease
+        id: release_type
+        run: |
+          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            echo "prerelease=false" >> $GITHUB_OUTPUT
+          else
+            echo "prerelease=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.bump_version.outputs.version }}
+          name: v${{ needs.bump_version.outputs.version }}
+          body_path: body.md
+          prerelease: ${{ steps.release_type.outputs.prerelease }}
+          generate_release_notes: false
+          files: |
+            artifacts/*.dmg
+            artifacts/*.AppImage
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

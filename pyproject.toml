@@ -29,6 +29,17 @@ dev = [
     "pre-commit>=3.8",
     "yamllint>=1.35",
 ]
+build = [
+    "pyinstaller>=6.10",
+]
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+tag_format = "v$version"
+version_scheme = "semver"
+version_files = [
+    "pyproject.toml:version",
+]
 
 [tool.mypy]
 strict = true
