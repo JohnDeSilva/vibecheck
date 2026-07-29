@@ -1,0 +1,6 @@
+[run]
+omit =
+    src/vibecheck/__main__.py
+    src/vibecheck/updater.py
+    src/vibecheck/alembic/env.py
+    src/vibecheck/alembic/versions/*

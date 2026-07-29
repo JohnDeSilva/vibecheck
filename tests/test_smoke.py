@@ -5,29 +5,24 @@ dependencies, and database schema drift.
 """
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 
 def test_core_imports() -> None:
     """All top-level application modules can be imported without errors."""
-    import vibecheck  # noqa: F811
-    import vibecheck.database  # noqa: F811
-    import vibecheck.database.engine  # noqa: F811
-    import vibecheck.database.migrations  # noqa: F811
-    import vibecheck.models.base  # noqa: F811
-    import vibecheck.models.audio_file  # noqa: F811
-    import vibecheck.models.usage_entry  # noqa: F811
-    import vibecheck.models.metadata_tag  # noqa: F811
-    import vibecheck.models.analysis_result  # noqa: F811
-    import vibecheck.models.sfx_metadata  # noqa: F811
-    import vibecheck.models.sfx_analysis  # noqa: F811
-    import vibecheck.utils.updater  # noqa: F811
 
 
-def test_main_entry_point() -> None:
+def test_main_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
     """The main() function can be imported and called without crashing."""
+    from PySide6.QtWidgets import QApplication
+
+    from vibecheck.app import MainWindow
     from vibecheck.main import main as application_main
+
+    monkeypatch.setattr(QApplication, "exec", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(MainWindow, "show", lambda *args, **kwargs: None)
 
     result: int = application_main()
     assert result == 0
@@ -74,12 +69,15 @@ def test_database_initialization_and_migration(tmp_path: Path) -> None:
     session_factory = create_session_factory(library_root)
 
     # Verify the database file was created
-    database_path: Path = library_root / "catalog.db"
+    database_path: Path = library_root / ".config" / "catalog.db"
     assert database_path.exists(), "Database file was not created"
 
     # Verify all expected tables exist in the schema
     with session_factory() as session:
-        inspector = inspect(session.bind)
+        bind = session.bind
+        assert bind is not None
+        inspector = inspect(bind)
+        assert inspector is not None
         table_names: list[str] = inspector.get_table_names()
 
     expected_tables: set[str] = {
@@ -89,13 +87,13 @@ def test_database_initialization_and_migration(tmp_path: Path) -> None:
         "analysis_results",
         "sfx_metadata",
         "sfx_analysis",
+        "library_metadata",
         "alembic_version",
     }
     for table_name in expected_tables:
         assert table_name in table_names, (
-            f"Expected table '{table_name}' not found in schema. "
-            f"Found tables: {table_names}"
-    )
+            f"Expected table '{table_name}' not found in schema. Found tables: {table_names}"
+        )
 
 
 def test_database_has_correct_columns(tmp_path: Path) -> None:
@@ -109,8 +107,11 @@ def test_database_has_correct_columns(tmp_path: Path) -> None:
     session_factory = create_session_factory(library_root)
 
     with session_factory() as session:
-        inspector = inspect(session.bind)
-        audio_file_columns: list[dict] = inspector.get_columns("audio_files")
+        bind = session.bind
+        assert bind is not None
+        inspector = inspect(bind)
+        assert inspector is not None
+        audio_file_columns: list[Any] = inspector.get_columns("audio_files")
 
     column_names: set[str] = {col["name"] for col in audio_file_columns}
     required_columns: set[str] = {

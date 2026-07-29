@@ -6,7 +6,7 @@ context manager that handles commit/rollback automatically.
 """
 
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 from typing import Protocol
 
@@ -15,6 +15,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from vibecheck.database.migrations import run_migrations
+from vibecheck.utils.paths import get_database_url
 
 
 class SessionFactory(Protocol):
@@ -26,13 +27,12 @@ class SessionFactory(Protocol):
             session.add(some_object)
     """
 
-    def __call__(self) -> Iterator[Session]: ...
+    def __call__(self) -> AbstractContextManager[Session]: ...
 
 
 def _build_database_url(library_root: Path) -> str:
     """Build a SQLite database URL for the given library directory."""
-    database_path: Path = library_root / "catalog.db"
-    return f"sqlite:///{database_path.resolve()}"
+    return get_database_url(library_root)
 
 
 def create_session_factory(library_root: Path) -> SessionFactory:
@@ -48,6 +48,9 @@ def create_session_factory(library_root: Path) -> SessionFactory:
     Returns:
         A context-manager callable that yields SQLAlchemy Session objects.
     """
+    config_dir = library_root / ".config"
+    config_dir.mkdir(parents=True, exist_ok=True)
+
     database_url: str = _build_database_url(library_root)
     logger.info("Opening database at {}", database_url)
 

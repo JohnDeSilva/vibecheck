@@ -30,26 +30,29 @@ Primary user workflow: open the app, search/filter to find the right audio, drag
 
 ---
 
-## Library model — separate
+## Library model — unified
 
-Music and sound effects each have their own library folder and catalog.
+Music and sound effects share a single library folder structure, database catalog, and configuration file.
 
 ```
-Music Library                  SFX Library
-~/Music/Background Music/      ~/Music/Sound Effects/
-├── library.toml                ├── library.toml
-├── catalog.db (music schema)   ├── catalog.db (sfx schema)
-├── track.mp3                   ├── explosion.wav
-├── song.wav                    ├── footstep.aif
-└── ...                         └── whoosh.flac
+Library Root
+~/Music/Vibecheck Library/
+├── .config/
+│   ├── sfx_categories.toml     # SFX taxonomy configuration
+│   ├── catalog.db              # Unified database catalog.db
+│   └── logs/
+│       └── vibecheck.log       # Local library logs
+├── sfx/                        # Sound Effects subfolder
+│   ├── explosion.wav
+│   └── footstep.aif
+├── track.mp3                   # Music files (at root)
+└── song.wav
 ```
-
-App detects library type from DB schema on open. Title bar shows library name + type.
 
 ### Switching libraries
 
-- `File → Open Library` — pick any folder; app detects type
-- `File → Recent Libraries` — last 5 of either type
+- `File → Open Library` — pick any folder containing a vibecheck database
+- `File → Recent Libraries` — last 5 opened libraries
 - `prefs.toml` stores paths to recently opened libraries
 
 ---
@@ -71,11 +74,11 @@ App detects library type from DB schema on open. Title bar shows library name + 
 
 | Rule | Detail |
 |---|---|
-| **Flat** | All files in library root. No subdirectories. |
+| **Structure** | Music files reside in the library root. Sound effects (SFX) reside inside a `sfx/` subfolder. |
 | **Original names** | Filenames preserved on import. Collisions auto-suffixed at import time only. |
 | **Immutable paths** | File is never renamed or moved after cataloging. |
 | **In-place catalog** | Initial library setup scans existing files without moving them. |
-| **Relative paths** | Stored as `"track.mp3"`, resolved at runtime as `{library_root}/{path}`. |
+| **Relative paths** | Stored as relative path (e.g. `"track.mp3"` or `"sfx/explosion.wav"`), resolved at runtime as `{library_root}/{path}`. |
 
 ---
 
@@ -92,7 +95,7 @@ App detects library type from DB schema on open. Title bar shows library name + 
 
 ### ORM models
 
-Two sets of models mapped to the same base tables but only the relevant set is created per library type.
+All models map to tables in the single unified database schema.
 
 **Shared models** (`models/audio_file.py`, `models/usage_entry.py`):
 

@@ -14,8 +14,8 @@ from typing import Final
 import sqlalchemy as sa
 from alembic import op
 
-REVISION_ID: Final[str] = "0001"
-DOWN_REVISION: Final[str | None] = None
+revision: Final[str] = "0001"
+down_revision: Final[str | None] = None
 
 
 def upgrade() -> None:
@@ -31,6 +31,12 @@ def upgrade() -> None:
         sa.Column("size_bytes", sa.Integer(), nullable=False),
         sa.Column("duration_seconds", sa.Float(), nullable=True),
         sa.Column("used", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+        sa.Column(
+            "type",
+            sa.String(32),
+            nullable=False,
+            server_default=sa.text("'music'"),
+        ),
         sa.Column(
             "status",
             sa.String(32),
@@ -162,9 +168,17 @@ def upgrade() -> None:
         ),
     )
 
+    op.create_table(
+        "library_metadata",
+        sa.Column("key", sa.String(64), nullable=False),
+        sa.Column("value", sa.String(256), nullable=False),
+        sa.PrimaryKeyConstraint("key"),
+    )
+
 
 def downgrade() -> None:
     """Drop all Vibecheck tables."""
+    op.drop_table("library_metadata")
     op.drop_table("sfx_analysis")
     op.drop_table("sfx_metadata")
     op.drop_table("analysis_results")

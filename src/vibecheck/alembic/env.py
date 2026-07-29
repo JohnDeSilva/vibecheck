@@ -4,8 +4,8 @@ This module is discovered by Alembic at runtime via the script_location
 config option, which is set programmatically in database/migrations.py.
 """
 
+import configparser
 from logging.config import fileConfig
-from pathlib import Path
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
@@ -14,7 +14,10 @@ from vibecheck.models.base import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    parser = configparser.ConfigParser()
+    parser.read(config.config_file_name)
+    if parser.has_section("loggers"):
+        fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
 

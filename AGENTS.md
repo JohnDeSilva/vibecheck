@@ -2,7 +2,7 @@
 
 ## Project overview
 
-A **Python + PySide6** desktop GUI for macOS that manages separate libraries of background music and sound effects for video editors using Adobe Premiere Pro.
+A **Python + PySide6** desktop GUI for macOS that manages background music and sound effects inside a unified library folder structure.
 
 It extracts existing metadata (mutagen), analyzes audio (librosa, essentia, YAMNet-onnx) to predict genre/mood for music or category/type for SFX, tracks which files have been used in which projects, and provides playback + waveform visualization.
 
@@ -23,11 +23,11 @@ It extracts existing metadata (mutagen), analyzes audio (librosa, essentia, YAMN
 - **Logging**: loguru
 - **Pre-commit**: pre-commit hooks enforce all lints, tests, and conventional commit format
 - **Testing**: pytest + pytest-qt
-- **Libraries**: separate — music and SFX each have their own folder + catalog.db
-- **File storage**: flat folder, original filenames preserved, immutable paths after import
+- **Libraries**: unified — music files reside at the library root and sound effects (SFX) reside inside a `sfx/` subfolder, sharing a single `.config/catalog.db` database, configuration files, and log outputs in the local `.config/` folder
+- **File storage**: original filenames preserved, immutable paths after import
 - **Paths in DB**: relative to library root, resolved at runtime
 - **Library setup**: scans existing files in-place (no copy on initial setup)
-- **Import**: copies new files into library root; dedup by SHA-256 checksum
+- **Import**: copies new music files to library root and SFX to `sfx/` subfolder; dedup by SHA-256 checksum
 - **Formats**: mp3, wav, aif, aiff, flac, aac, m4a, mp4 (experimental)
 - **Usage tracking**: manual — right-click "Mark as used" with project/role/date/notes
 - **Source tracking**: `source_library` field on every file (Artlist, Epidemic Sound, etc.)
@@ -68,15 +68,13 @@ All widgets live in `widgets/`. All dialogs in `dialogs/`. Workers in `workers/`
 
 ## Database
 
-### Music library schema tables: audio_files, metadata_tags, analysis_results, usage_entries
+### Unified library schema tables: audio_files, metadata_tags, analysis_results, sfx_metadata, sfx_analysis, usage_entries, library_metadata
 
-### SFX library schema tables: audio_files, sfx_metadata, sfx_analysis, usage_entries
-
-Both share `audio_files` and `usage_entries`. Models in `models/` as SQLAlchemy `DeclarativeBase` subclasses.
+All tables exist in the same unified SQLite database catalog.db. Models in `models/` as SQLAlchemy `DeclarativeBase` subclasses.
 
 SQLAlchemy 2.0 ORM with `mapped_column` and declarative models. Alembic for migrations.
 
-Migrations auto-run on library open (`alembic upgrade head`). One migration chain per library type (or shared with versioned table sets).
+Migrations auto-run on library open (`alembic upgrade head`).
 
 Session lifecycle managed via dependency injection through `session.py`.
 

@@ -11,18 +11,18 @@ Update strategy:
 """
 
 import json
-import os
 import platform
 import shutil
 import subprocess
 import sys
-import tempfile
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Any
 
 from loguru import logger
+
+from vibecheck.utils.paths import get_app_data_directory
 
 GITHUB_REPO: str = "vibecheck/vibecheck"
 RELEASES_API_URL: str = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
@@ -41,7 +41,7 @@ class ReleaseInfo:
     version: str
     is_prerelease: bool
     body: str
-    download_url: Optional[str]
+    download_url: str | None
 
 
 def _parse_version(tag_name: str) -> str:
@@ -63,7 +63,7 @@ def _compare_versions(version_a: str, version_b: str) -> int:
 
 def _get_app_data_directory() -> Path:
     """Return the path to the application data directory (~/.vibecheck/)."""
-    return Path.home() / ".vibecheck"
+    return get_app_data_directory()
 
 
 def _get_current_channel() -> str:
@@ -79,7 +79,7 @@ def _get_current_channel() -> str:
     return "stable"
 
 
-def fetch_latest_release(channel: str) -> Optional[ReleaseInfo]:
+def fetch_latest_release(channel: str) -> ReleaseInfo | None:
     """Fetch the latest release from GitHub matching the given channel.
 
     Args:
@@ -95,7 +95,7 @@ def fetch_latest_release(channel: str) -> Optional[ReleaseInfo]:
             headers={"Accept": "application/vnd.github+json"},
         )
         with urllib.request.urlopen(request, timeout=10) as response:
-            releases: list[dict] = json.loads(response.read().decode())
+            releases: list[dict[str, Any]] = json.loads(response.read().decode())
     except Exception as exception:
         logger.warning("Failed to fetch releases: {}", exception)
         return None
@@ -118,7 +118,7 @@ def fetch_latest_release(channel: str) -> Optional[ReleaseInfo]:
             continue
 
         # Find the appropriate asset download URL
-        download_url: Optional[str] = None
+        download_url: str | None = None
         system: str = platform.system().lower()
         for asset in release.get("assets", []):
             asset_name: str = asset["name"]
@@ -140,7 +140,7 @@ def fetch_latest_release(channel: str) -> Optional[ReleaseInfo]:
     return None
 
 
-def check_for_update() -> Optional[ReleaseInfo]:
+def check_for_update() -> ReleaseInfo | None:
     """Check for a newer version on the current channel.
 
     Returns:
@@ -151,7 +151,7 @@ def check_for_update() -> Optional[ReleaseInfo]:
     return fetch_latest_release(channel)
 
 
-def download_release(release_info: ReleaseInfo, download_directory: Path) -> Optional[Path]:
+def download_release(release_info: ReleaseInfo, download_directory: Path) -> Path | None:
     """Download a release asset to a local directory.
 
     Args:

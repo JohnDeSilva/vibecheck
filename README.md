@@ -6,7 +6,7 @@ Organize your background music and sound effects library for video editing.
 
 Vibecheck helps you manage a centralized library of audio files for use in Adobe Premiere Pro (or any video editor). It scans your existing files, reads embedded metadata, analyzes each file to predict its genre and mood, and tracks which tracks you've used in which projects.
 
-- **Two library types**: separate libraries for background music and sound effects
+- **Unified Library**: background music and sound effects managed in a single library folder structure (with sound effects in a `sfx/` subfolder)
 - **Import in-place** or copy files into your library
 - **Auto-tagging**: reads ID3 tags for MP3s, RIFF tags for WAVs, etc.
 - **Genre & mood prediction**: analyzes audio to suggest genre (Rock, Jazz, Electronic, etc.) and mood (Energetic, Calm, Sad, etc.)
@@ -43,28 +43,17 @@ uv run python -m vibecheck
 ### First launch
 
 1. The welcome dialog will ask you to **create a library** — choose an existing folder of audio files or create a new empty folder
-2. Pick a **library type** — Music (songs, background tracks) or Sound Effects
-3. The app scans the folder and catalogs every `.mp3`, `.wav`, `.aif`, `.flac`, `.aac`, `.m4a`, and `.mp4` file
-4. Analysis runs in the background — metadata extraction first, then genre/mood/SFX classification
-5. When analysis finishes, your files appear in the library view
+2. The app scans the folder and catalogs every `.mp3`, `.wav`, `.aif`, `.flac`, `.aac`, `.m4a`, and `.mp4` file
+3. Analysis runs in the background — metadata extraction first, then genre/mood/SFX classification
+4. When analysis finishes, your files appear in the library view
 
 ---
 
-## Workflow
-
-### Library sidebar
-
 The left sidebar organizes your library into categories:
 
-| Music Library | SFX Library |
-|---|---|
-| All files | All files |
-| By Genre | By Category |
-| By Mood | By Duration |
-| By Artist | By Source |
-| By Tempo | Used / Unused |
-| By Source | Unclassified |
-| Used / Unused | |
+- **Music filters**: All Music, Genres, Moods, Artists, Tempo, Source
+- **SFX filters**: All SFX, Categories, Duration, Source, Needs Review
+- **Usage filters**: Used, Unused
 
 Click any category to filter the file table.
 
@@ -107,19 +96,19 @@ Sound effect classifications are predictions that need your confirmation:
 
 ### Create a new library
 
-`File → New Library → Music` or `File → New Library → Sound Effects`
+`File → New Library` → select a folder.
 
 ### Open an existing library
 
-`File → Open Library` → select the library folder. The app detects whether it's a music or SFX library automatically.
+`File → Open Library` → select the library folder.
 
 ### Add files to a library
 
-Drag folders or individual files onto the app window, or use `File → Add Files`. Files are copied into the library root. Duplicates are detected by checksum and skipped.
+Drag folders or individual files onto the app window, or use `File → Add Files`. Music files are copied into the library root, and SFX files are copied to the `sfx/` subfolder. Duplicates are detected by checksum and skipped.
 
 ### Remove files from a library
 
-Select file(s) → Delete key or right-click → **Remove from Library**. Files are moved to the macOS Trash and removed from the catalog.
+Select file(s) → Delete key or right-click → **Remove from Library**. Files are moved to the system Trash and removed from the catalog.
 
 ### Library settings
 
@@ -146,7 +135,7 @@ Select file(s) → Delete key or right-click → **Remove from Library**. Files 
 No. On initial library setup, files are cataloged in-place. Files are only modified if you explicitly choose to write tags back.
 
 **Can I have both music and SFX in the same library?**
-No — each library is typed as Music or SFX. You can create separate libraries and switch between them via `File → Open Library`.
+Yes! Every library is a unified library. Music files reside at the library root, and sound effects reside in the `sfx/` subfolder.
 
 **Does the app need an internet connection?**
 No. All metadata reading and audio analysis runs locally on your machine. The SFX classifier downloads a model file once (~15MB) on first use.
