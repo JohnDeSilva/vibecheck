@@ -208,17 +208,17 @@ class MainWindow(QMainWindow):
         left_layout = QVBoxLayout(left_widget)
         left_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Interactive Waveform
-        self.waveform_widget = WaveformWidget()
-        left_layout.addWidget(self.waveform_widget)
+        assert self.library_root is not None
+        self.library_view = LibraryView(self.library_root)
+        left_layout.addWidget(self.library_view, stretch=1)
 
         # Playback control bar
         self.playback_bar = PlaybackBar()
         left_layout.addWidget(self.playback_bar)
 
-        assert self.library_root is not None
-        self.library_view = LibraryView(self.library_root)
-        left_layout.addWidget(self.library_view)
+        # Interactive Waveform
+        self.waveform_widget = WaveformWidget()
+        left_layout.addWidget(self.waveform_widget)
 
         self.main_splitter.addWidget(left_widget)
 
