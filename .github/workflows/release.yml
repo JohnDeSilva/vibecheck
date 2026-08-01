@@ -254,18 +254,18 @@ jobs:
           ref: ${{ github.ref }}
 
       - name: Download changelog
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: changelog
 
       - name: Download macOS artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: vibecheck-macos-${{ needs.bump_version.outputs.version }}
           path: artifacts/
 
       - name: Download Linux artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: vibecheck-linux-${{ needs.bump_version.outputs.version }}
           path: artifacts/
