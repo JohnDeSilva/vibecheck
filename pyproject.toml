@@ -13,7 +13,7 @@ dependencies = [
     "Send2Trash>=1.8",
     "onnxruntime>=1.17",
     "numpy>=1.26",
-    "SQLAlchemy>=2.0",
+    "SQLAlchemy>=2.0.51",
     "alembic>=1.13",
     "loguru>=0.7",
 ]
