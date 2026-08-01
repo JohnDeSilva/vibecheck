@@ -107,7 +107,7 @@ jobs:
           branch: ${{ github.ref_name }}
 
       - name: Upload changelog artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: changelog
           path: body.md
@@ -207,7 +207,7 @@ jobs:
             --wait || true
 
       - name: Upload macOS artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vibecheck-macos-${{ needs.bump_version.outputs.version }}
           path: dist/*.dmg
@@ -240,7 +240,7 @@ jobs:
         run: uv run .github/scripts/build-linux.sh
 
       - name: Upload Linux artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vibecheck-linux-${{ needs.bump_version.outputs.version }}
           path: dist/*.AppImage
